@@ -4,7 +4,7 @@ import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 
-import { API_BASE_URL, fetchSong } from "../api/client";
+import { API_BASE_URL, fetchSong, type SongRow } from "../api/client";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -15,6 +15,7 @@ const BAR_HEIGHT = 56;
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 1.2;
 const ZOOM_STEP = 0.05;
+const DEFAULT_TITLE = document.title;
 
 function clampZoom(value: number): number {
     return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
@@ -48,15 +49,18 @@ export default function SongDetailPage() {
     const [zoomScale, setZoomScale] = useState(1);
     const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
     const [numPages, setNumPages] = useState(0);
+    const [song, setSong] = useState<SongRow | null>(null);
 
     useEffect(() => {
         if (!songId) return;
 
         let cancelled = false;
         fetchSong(songId)
-            .then((song) => {
-                if (!cancelled && song.loudness_gain_db != null) {
-                    setGainDb(song.loudness_gain_db);
+            .then((fetchedSong) => {
+                if (cancelled) return;
+                setSong(fetchedSong);
+                if (fetchedSong.loudness_gain_db != null) {
+                    setGainDb(fetchedSong.loudness_gain_db);
                 }
             })
             .catch(() => {
@@ -67,6 +71,17 @@ export default function SongDetailPage() {
             cancelled = true;
         };
     }, [songId]);
+
+    useEffect(() => {
+        const artist = song?.artist_local ?? song?.artist_en;
+        const songName = song?.song_name_local ?? song?.song_name_en;
+        document.title =
+            artist && songName ? `${artist} - ${songName}` : DEFAULT_TITLE;
+
+        return () => {
+            document.title = DEFAULT_TITLE;
+        };
+    }, [song]);
 
     useEffect(() => {
         function onResize() {
